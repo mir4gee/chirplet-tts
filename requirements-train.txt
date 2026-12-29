@@ -1,0 +1,7 @@
+torch
+openai-whisper
+kokoro
+huggingface_hub
+pyworld
+opencv-python
+segno
