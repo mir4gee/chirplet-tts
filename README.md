@@ -2,7 +2,7 @@
 
 A chirplet is a tiny burst of sound that glides in pitch. This one talks: an English text-to-speech voice with **fewer than 5,000 learned numbers**, small enough to fit in one QR code. It runs on a CPU with NumPy, offline.
 
-> **Status: in progress.** The code works end to end. The voice in this repository (`voices/early.npz`, 4,993 numbers) was trained from random numbers for only 87 minutes on a CPU. It has the rhythm and melody of speech, but **you cannot understand the words yet**: Whisper `base.en` gets 343 of 391 wrong. Longer training, with the listening loss below, comes next.
+> **Status: it talks, clearly.** The voice in this repository (`voices/chirplet.npz`, 4,993 numbers) was trained from random numbers. Whisper `base.en` mishears 10 of 391 words in 50 test sentences. It still sounds a little robotic, and a final test on sentences never used for any choice is still to come.
 
 ## Try it
 
@@ -13,7 +13,7 @@ pip install -r requirements.txt
 python -m chirplet "Hello there. <cough> Are you coming home today?" -o speech.wav
 ```
 
-`<cough>` coughs and `<p:500>` waits 500 ms. `--pace 1.1` speaks more slowly.
+`<cough>` coughs and `<p:500>` waits 500 ms. `--pace 1` speaks faster; the default, 1.12, is easier to understand.
 
 ## How it works
 
@@ -61,17 +61,17 @@ pip install -r requirements.txt -r requirements-train.txt
 python train/data.py ids sentences.txt work        # one sentence per line, for example from Common Voice
 python train/data.py teach work
 python train/data.py measure work 4
-python train/fit.py v1 --tokens work/tokens-kept.json
-python train/fit.py v2 --start v1 --tokens work/tokens-kept.json --hear 2.5 --words 5 --control .7 --batch 10 --maxlen 800 --lr .003
-python train/fit.py v3 --start v2 --tokens work/tokens-kept.json --hear 2.5 --words 5 --control .7 --batch 10 --maxlen 800 --lr .001 --quant .24
-python train/score.py voices/v3.npz
+python train/fit.py v1 --tokens work/tokens-kept.json --batch 12 --maxlen 600 --lr .005 --steps 9000
+python train/fit.py v2 --start v1 --tokens work/tokens-kept.json --hear 2.5 --words 5 --listeners tiny.en --control .7 --critic .3 --batch 8 --maxlen 600 --lr .006 --steps 11000
+python train/fit.py v3 --start v2 --tokens work/tokens-kept.json --hear 2.5 --words 5 --listeners tiny.en --control .7 --critic .3 --pitch 6 --batch 8 --maxlen 600 --lr .003 --steps 4500
+python train/score.py voices/v3.npz train/harvard.json 1.12
 ```
 
-Each stage has been run in miniature. The full recipe from random numbers has not been finished yet, so its final quality is unknown.
+The voice here took these three stages, about nine hours in all on free 4-core CPUs. It was trained with an earlier version of this trainer; this cleaned-up one has been run only in miniature.
 
 ## One QR code
 
-`--quant` settles the weights on a coarse grid during training. [`train/qr.py`](train/qr.py) then range-codes them at about 4.3 bits each, so a 4,993-number voice takes at most the 2,864 bytes that one version 40-L code can hold. In a test, a voice was packed, read back from the picture and spoke identically. That used a software reader; no phone has tried it yet.
+A fourth stage, `--quant .26`, settles the weights on a coarse grid during training. [`train/qr.py`](train/qr.py) then range-codes them at about 4.3 bits each, so that a 4,993-number voice fits the 2,864 bytes that one version 40-L code can hold. In a test, a voice was packed, read back from the picture and spoke identically. That used a software reader; no phone has tried it yet.
 
 ```bash
 python train/qr.py pack work/v3.q.pt voice.png
@@ -91,7 +91,19 @@ Eight designs were trained from random numbers on the same 12,000 sentences, for
 
 - **Sentence position is what improves the melody.** Glide alone does not.
 - **A low training error can mean blur.** All eight got 83 to 98% of words wrong, even the ones with the lowest error. So voices are chosen by words understood.
-- **The size is enough for clear speech.** Earlier voices of 4,961 numbers got 3.3% of the same Harvard words wrong. They are not in this repository and are not a result of this recipe, because they were fine-tuned from an existing open-source voice. Reaching that level from random numbers is the goal.
+
+Then the listener was added. Words wrong on the 50 Harvard sentences:
+
+| Voice | Whisper `base.en`, of 391 | wav2vec 2.0, of 389 |
+|---|---:|---:|
+| After stage 1, sound only | 343 | not run |
+| **This voice**, 4,993 numbers | **10 (2.6%)** | **9 (2.3%)** |
+| Kokoro, the teacher, 82 million | 2.8% | 4 (1.0%) |
+
+- **The listener is what makes it clear.** The same network went from 88% of words wrong to under 3%.
+- **Whisper flatters it a little.** Training used Whisper `tiny.en`, a relative of the judge. wav2vec 2.0 shares nothing with Whisper, and it still hears a gap to the teacher.
+- **A stronger push on melody works.** `--pitch 6` raised the pitch match from 0.47 to 0.52 and kept the words.
+- **Speed matters.** At `--pace 1` Whisper mishears 17 words, not 10. The pace was chosen on these same sentences, so 10 is slightly flattering.
 
 About half of the training sentences came from [Mozilla Common Voice](https://commonvoice.mozilla.org) (CC0), and the rest from an open-source text collection.
 

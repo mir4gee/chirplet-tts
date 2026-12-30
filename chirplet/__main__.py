@@ -9,8 +9,8 @@ from .speak import say, RATE
 p = argparse.ArgumentParser(prog='chirplet', description='A complete English voice in under 5,000 learned numbers.')
 p.add_argument('text', help='text, or the name of a text file; <cough> coughs, <p:500> waits 500 ms')
 p.add_argument('-o', default='speech.wav')
-p.add_argument('--voice', default=str(Path(__file__).resolve().parent.parent / 'voices/early.npz'))
-p.add_argument('--pace', type=float, default=1., help='higher is slower')
+p.add_argument('--voice', default=str(Path(__file__).resolve().parent.parent / 'voices/chirplet.npz'))
+p.add_argument('--pace', type=float, default=1.12, help='higher is slower')
 a = p.parse_args()
 if not .5 <= a.pace <= 2: p.error('choose a pace between 0.5 and 2')
 text = Path(a.text).read_text() if len(a.text) < 250 and Path(a.text).is_file() else a.text
