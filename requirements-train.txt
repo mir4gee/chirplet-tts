@@ -1,4 +1,5 @@
 torch
+scikit-learn
 openai-whisper
 kokoro
 huggingface_hub

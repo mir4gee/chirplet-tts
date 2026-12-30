@@ -6,6 +6,7 @@ from . import net, text as reader
 from .synth import RATE, centres, render
 
 LOW_CUT = signal.butter(2, 75, 'highpass', fs=RATE, output='sos')
+ENVELOPE = signal.butter(2, 25, fs=RATE, output='sos')
 
 
 def finish(x, level=.12):
@@ -14,12 +15,26 @@ def finish(x, level=.12):
     return x * level / max(x.std(), 1e-6)
 
 
-def speak(voice, ids, pace=1.):
+def brighten(h, db):
+    """Move loudness to where consonants are (2 to 5 kHz), which noise hides first. The overall level stays the same."""
+    lift = lambda n: np.interp(np.log2(np.maximum(centres(n), 40)), np.log2([40, 150, 300, 2000, 5000, 12000]), np.array([-.5, -.33, 0, 1, 1, .3]) * db) * np.log(10) / 20
+    return np.concatenate([h[:, :2], h[:, 2:42] + lift(40), h[:, 42:] + lift(24)], 1)
+
+
+def even(x, power=.4):
+    """Quiet sounds up, loud ones down, at the same overall level."""
+    loud = np.sqrt(np.maximum(signal.sosfiltfilt(ENVELOPE, x * x), 1e-9)); top = np.percentile(loud, 95)
+    return x * (np.maximum(loud, top * .05) / top) ** -power
+
+
+def speak(voice, ids, pace=1., bright=0., noisy=False):
+    """noisy: for a noisy place; brighter and more even."""
     ids = np.asarray(ids)
     missing = set(ids.tolist()) - set(voice['inventory'].tolist())
     if missing: raise ValueError(f'This voice does not know symbols {sorted(missing)}')
     x, d = net.durations(voice, ids, pace)
-    return finish(render(net.controls(voice, x, d)))
+    x = render(brighten(net.controls(voice, x, d), 12 if noisy else bright))
+    return finish(even(x) if noisy else x)
 
 
 def sentences(text, most=18):
@@ -55,7 +70,7 @@ def cough(voice, seed=1):
     return np.tanh(x * .16 / max(loud, 1e-6) / .6) * .6
 
 
-def say(voice, text, pace=1.):
+def say(voice, text, pace=1., bright=0., noisy=False):
     out = [np.zeros(1200)]; seed = 0
     for part in re.split(r'(<[a-z]+(?::\d+)?>|\n\s*\n)', text):
         tag = re.fullmatch(r'<([a-z]+)(?::(\d+))?>', part)
@@ -64,7 +79,7 @@ def say(voice, text, pace=1.):
         elif tag: raise ValueError(f'Unknown tag {part}. Use <cough> or <p:500>')
         elif not part.strip(): out.append(np.zeros(14400 if '\n' in part else 0))
         else:
-            for s in sentences(part):
-                if re.search(r'\w', s): out += [speak(voice, reader.ids(s), pace), np.zeros(3600 if s[-1] in '.!?"' else 1400)]
+            for s in sentences(reader.plain(part)):
+                if re.search(r'\w', s): out += [speak(voice, reader.ids(s), pace, bright, noisy), np.zeros(3600 if s[-1] in '.!?"' else 1400)]
     if len(out) == 1: raise ValueError('No text to speak')
     return np.concatenate(out)

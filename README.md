@@ -4,24 +4,28 @@ A chirplet is a tiny burst of sound that glides in pitch. This one talks: an Eng
 
 > **It talks, clearly.** The voice here (`voices/chirplet.npz`, 4,993 numbers) was trained from random numbers. In a final test on 100 sentences never used for any choice, Whisper `base.en` misheard **30 of 1,056 words (2.8%)**. It still sounds a little robotic.
 
+**[The approach, and everything we tried](APPROACH.md)**: what worked, what failed, and the numbers.
+
 ## Try it
 
-You need Python 3.10 or newer and [eSpeak NG](https://github.com/espeak-ng/espeak-ng) on your PATH.
+You need Python 3.10 or newer. Nothing else has to be installed or downloaded.
 
 ```bash
 pip install -r requirements.txt
 python -m chirplet "Hello there. <cough> Are you coming home today?" -o speech.wav
 ```
 
-`<cough>` coughs and `<p:500>` waits 500 ms. `--pace 1` speaks faster; the default, 1.12, is easier to understand.
+`<cough>` coughs and `<p:500>` waits 500 ms. `--pace 1` speaks faster; the default, 1.12, is easier to understand. `--noisy` is for noisy places, and `--bright 6` makes the sound crisper.
 
 ## How it works
 
 ```
-text ── eSpeak NG ──> sounds ── network, 4,993 numbers ──> 66 controls per frame ── synth, 0 numbers ──> audio
+text ── word rules, 45 kB ──> sounds ── network, 4,993 numbers ──> 66 controls per frame ── synth, 0 numbers ──> audio
 ```
 
 At this size every number has to earn its place, so anything that a rule can do is done by a rule.
+
+**Words are read by our own rules** ([`chirplet/text.py`](chirplet/text.py), [`chirplet/words.py`](chirplet/words.py)). Numbers, dates, prices and short forms are written out first. Then each letter has a small tree of yes/no questions about its neighbours, read from the end of the word, and 4,546 everyday words that break the rules are listed. All of it was made from the [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict) by [`train/spelling.py`](train/spelling.py) and fits in 45 kB. It agrees with the dictionary on 99.7% of the 20,000 commonest words and 78% of the next 47,680, so rare names can come out wrong. These rules are not counted in the 4,993.
 
 **The synth learns nothing** ([`chirplet/synth.py`](chirplet/synth.py)). Every 10.7 ms the network gives it a pitch, a voicing strength, 40 loudness bands for the voice and 24 for breath and hiss. It adds up to 80 harmonics, with phases worked out from the loudness curve, and filtered noise.
 
@@ -97,25 +101,27 @@ Eight designs were trained from random numbers on the same 12,000 sentences, for
 | + both, 24 smooth shapes (this one) | 0.56 |
 
 - **Sentence position is what improves the melody.** Glide alone does not.
-- **A low training error can mean blur.** All eight got 83 to 98% of words wrong, even the ones with the lowest error. So voices are chosen by words understood.
+- **A low training error can mean blur.** All eight got 82 to 108% of words wrong, even the ones with the lowest error. So voices are chosen by words understood.
 
 Then the listener was added. Words wrong on the 50 Harvard sentences:
 
 | Voice | Whisper `base.en`, of 391 | wav2vec 2.0, of 389 |
 |---|---:|---:|
-| After stage 1, sound only | 343 | not run |
-| **This voice**, 4,993 numbers | **10 (2.6%)** | **9 (2.3%)** |
-| The same, from the QR code | 14 (3.6%) | not run |
-| eSpeak NG, rules only | 94 (24.0%) | 99 (25.4%) |
-| Kokoro, the teacher, 82 million | 2.8% | 4 (1.0%) |
+| After stage 1, sound only | 353 (90.3%) | 326 (83.8%) |
+| **This voice**, 4,993 numbers | **10 (2.6%)** | **12 (3.1%)** |
+| The same, from the QR code | 16 (4.1%) | 19 (4.9%) |
+| eSpeak NG, rules only | 94 (24.0%) | 97 (24.9%) |
+| Kokoro, the teacher, 82 million | 11 (2.8%) | 4 (1.0%) |
 
-- **The listener is what makes it clear.** The same network went from 88% of words wrong to under 3%.
+- **The listener is what makes it clear.** The same network went from 90% of words wrong to under 3%.
 - **Whisper flatters it a little.** Training used Whisper `tiny.en`, a relative of the judge. wav2vec 2.0 shares nothing with Whisper, and it still hears a gap to the teacher.
 - **A stronger push on melody works.** `--pitch 6` raised the pitch match from 0.47 to 0.52 and kept the words.
 - **Speed matters.** At `--pace 1` Whisper mishears 17 words, not 10. The pace was chosen on these same sentences, so 10 is slightly flattering. The final test was run once, after everything was fixed.
+
+These scores and the final test were made with eSpeak NG reading the words, before we had our own reader. On 200 newer sentences both readers score the same, 3.0% with either recogniser.
 
 About half of the training sentences came from [Mozilla Common Voice](https://commonvoice.mozilla.org) (CC0), and the rest from an open-source text collection.
 
 ## Thanks to
 
-[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (teacher), [Whisper](https://github.com/openai/whisper) (listeners and judge), [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (text to sounds), [Piper](https://github.com/rhasspy/piper) (phoneme numbering), [WORLD](https://github.com/mmorise/World) (measuring speech), [Segno](https://github.com/heuer/segno) (QR codes).
+[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (teacher), [Whisper](https://github.com/openai/whisper) (listeners and judge), [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict) (how words sound), [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (read the training text), [Piper](https://github.com/rhasspy/piper) (phoneme numbering), [WORLD](https://github.com/mmorise/World) (measuring speech), [Segno](https://github.com/heuer/segno) (QR codes).
