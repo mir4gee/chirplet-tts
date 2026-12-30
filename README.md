@@ -2,7 +2,7 @@
 
 A chirplet is a tiny burst of sound that glides in pitch. This one talks: an English text-to-speech voice with **fewer than 5,000 learned numbers**, small enough to fit in one QR code. It runs on a CPU with NumPy, offline.
 
-> **Status: it talks, clearly.** The voice in this repository (`voices/chirplet.npz`, 4,993 numbers) was trained from random numbers. Whisper `base.en` mishears 10 of 391 words in 50 test sentences. It still sounds a little robotic, and a final test on sentences never used for any choice is still to come.
+> **It talks, clearly.** The voice here (`voices/chirplet.npz`, 4,993 numbers) was trained from random numbers. In a final test on 100 sentences never used for any choice, Whisper `base.en` misheard **30 of 1,056 words (2.8%)**. It still sounds a little robotic.
 
 ## Try it
 
@@ -65,6 +65,7 @@ python train/fit.py v1 --tokens work/tokens-kept.json --batch 12 --maxlen 600 --
 python train/fit.py v2 --start v1 --tokens work/tokens-kept.json --hear 2.5 --words 5 --listeners tiny.en --control .7 --critic .3 --batch 8 --maxlen 600 --lr .006 --steps 11000
 python train/fit.py v3 --start v2 --tokens work/tokens-kept.json --hear 2.5 --words 5 --listeners tiny.en --control .7 --critic .3 --pitch 6 --batch 8 --maxlen 600 --lr .003 --steps 4500
 python train/score.py voices/v3.npz train/harvard.json 1.12
+python train/fit.py v4 --start v3 --tokens work/tokens-kept.json --hear 2.5 --words 5 --control .7 --critic .3 --pitch 6 --batch 10 --maxlen 800 --lr .001 --steps 4500 --quant .26   # for the QR code
 ```
 
 The voice here took these three stages, about nine hours in all on free 4-core CPUs. It was trained with an earlier version of this trainer; this cleaned-up one has been run only in miniature.
@@ -74,9 +75,15 @@ The voice here took these three stages, about nine hours in all on free 4-core C
 A fourth stage, `--quant .26`, settles the weights on a coarse grid during training. [`train/qr.py`](train/qr.py) then range-codes them at about 4.3 bits each, so that a 4,993-number voice fits the 2,864 bytes that one version 40-L code can hold. In a test, a voice was packed, read back from the picture and spoke identically. That used a software reader; no phone has tried it yet.
 
 ```bash
-python train/qr.py pack work/v3.q.pt voice.png
+python train/qr.py pack work/v4.q.pt voice.png
 python train/qr.py unpack voice.png voices/from-qr.npz
 ```
+
+This picture is a whole voice, 4,157 characters:
+
+<img src="voices/chirplet-qr.png" width="360" alt="QR code holding a complete 4,993-number voice">
+
+`voices/chirplet-qr.npz` was read back from it. Rounding costs a little clarity: 39 of 1,056 words wrong in the final test, against 30 for the full voice. Hear it with `--voice voices/chirplet-qr.npz`.
 
 ## What we have measured
 
@@ -98,12 +105,14 @@ Then the listener was added. Words wrong on the 50 Harvard sentences:
 |---|---:|---:|
 | After stage 1, sound only | 343 | not run |
 | **This voice**, 4,993 numbers | **10 (2.6%)** | **9 (2.3%)** |
+| The same, from the QR code | 14 (3.6%) | not run |
+| eSpeak NG, rules only | 94 (24.0%) | 99 (25.4%) |
 | Kokoro, the teacher, 82 million | 2.8% | 4 (1.0%) |
 
 - **The listener is what makes it clear.** The same network went from 88% of words wrong to under 3%.
 - **Whisper flatters it a little.** Training used Whisper `tiny.en`, a relative of the judge. wav2vec 2.0 shares nothing with Whisper, and it still hears a gap to the teacher.
 - **A stronger push on melody works.** `--pitch 6` raised the pitch match from 0.47 to 0.52 and kept the words.
-- **Speed matters.** At `--pace 1` Whisper mishears 17 words, not 10. The pace was chosen on these same sentences, so 10 is slightly flattering.
+- **Speed matters.** At `--pace 1` Whisper mishears 17 words, not 10. The pace was chosen on these same sentences, so 10 is slightly flattering. The final test was run once, after everything was fixed.
 
 About half of the training sentences came from [Mozilla Common Voice](https://commonvoice.mozilla.org) (CC0), and the rest from an open-source text collection.
 
