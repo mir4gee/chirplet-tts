@@ -1,5 +1,9 @@
 # Chirplet TTS
 
+[![A voice made of 4,993 numbers, beside the QR code that holds it](banner.png)](https://huggingface.co/spaces/mir4ge/chirplet-tts)
+
+**[Try it in your browser](https://huggingface.co/spaces/mir4ge/chirplet-tts)**: type a sentence and hear it, or load the voice from its QR code.
+
 A chirplet is a tiny burst of sound that glides in pitch. This one talks: an English text-to-speech voice with **fewer than 5,000 learned numbers**, small enough to fit in one QR code. It runs on a CPU with NumPy, offline.
 
 > **It talks, clearly.** The voice here (`voices/chirplet.npz`, 4,993 numbers) was trained from random numbers. In a final test on 100 sentences never used for any choice, Whisper `base.en` misheard **30 of 1,056 words (2.8%)**. It still sounds a little robotic.
