@@ -125,3 +125,7 @@ About half of the training sentences came from [Mozilla Common Voice](https://co
 ## Thanks to
 
 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (teacher), [Whisper](https://github.com/openai/whisper) (listeners and judge), [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict) (how words sound), [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (read the training text), [Piper](https://github.com/rhasspy/piper) (phoneme numbering), [WORLD](https://github.com/mmorise/World) (measuring speech), [Segno](https://github.com/heuer/segno) (QR codes).
+
+## Licence
+
+[Apache 2.0](LICENSE) for the code, the voices and the training recipe. The word data in `chirplet/words.bin` is made from the CMU Pronouncing Dictionary and keeps [its licence](chirplet/CMUDICT-LICENSE).
